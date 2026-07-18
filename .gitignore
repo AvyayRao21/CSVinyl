@@ -1,0 +1,33 @@
+# ---- Binaries (users download their own -- see README; ~650 MB, never commit)
+*.exe
+yt-dlp*
+ffmpeg*
+ffprobe*
+ffplay*
+
+# ---- Music and personal playlist data (never commit)
+*.mp3
+*.m4a
+*.opus
+*.webm
+*.part
+downloaded music/
+download_log.json
+report.csv
+overrides.csv
+
+# ---- Keep the test fixtures (small, no personal data)
+!sample/sample playlist.csv
+!sample/overrides.csv
+
+# ---- Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ---- OS noise
+Thumbs.db
+desktop.ini
+.DS_Store

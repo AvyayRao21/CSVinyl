@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSVinyl</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1d212b; --border: #2a2f3a;
+    --text: #e6e9ef; --dim: #9aa3b2; --accent: #4f8cff; --accent2: #3269c2;
+    --green: #34c07c; --amber: #e0a63c; --red: #e05c5c; --blue: #5aa2e8;
+    --mono: Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 22px; border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  header .sub { color: var(--dim); font-size: 12.5px; }
+  #statusPill {
+    margin-left: auto; padding: 4px 12px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; background: #262b36; color: var(--dim);
+  }
+  #statusPill.running { background: #14331f; color: var(--green); }
+  #statusPill.stopping { background: #33270f; color: var(--amber); }
+  main { padding: 18px 22px 40px; max-width: 1500px; margin: 0 auto; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 14px;
+  }
+  .rowflex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type=text] {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px;
+    font-size: 13.5px; min-width: 120px;
+  }
+  #csvPath { flex: 1 1 340px; font-family: var(--mono); font-size: 12.5px; }
+  button {
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 7px;
+    padding: 8px 14px; font-size: 13.5px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent2); }
+  button.danger  { color: var(--red); }
+  label.opt { color: var(--dim); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; user-select: none; }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .chip { background: var(--panel2); border: 1px solid var(--border);
+          border-radius: 8px; padding: 6px 12px; font-size: 12.5px; color: var(--dim); }
+  .chip b { color: var(--text); font-size: 14px; margin-right: 4px; }
+  .chip.green b { color: var(--green); } .chip.amber b { color: var(--amber); }
+  .chip.red b { color: var(--red); }    .chip.blue b { color: var(--blue); }
+  #bar { height: 7px; border-radius: 99px; background: var(--panel2); margin-top: 10px; overflow: hidden; }
+  #barFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width .4s; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 14px; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  .panel h2 { font-size: 13px; margin: 0 0 10px; color: var(--dim);
+              text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
+  .tablewrap { max-height: 520px; overflow: auto; border-radius: 7px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); }
+  th { position: sticky; top: 0; background: var(--panel2); color: var(--dim);
+       font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; z-index: 1; }
+  tr.current td { background: #1a2233; }
+  td.num { color: var(--dim); font-family: var(--mono); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px;
+           font-size: 11.5px; font-weight: 600; }
+  .b-done  { background: #14331f; color: var(--green); }
+  .b-low   { background: #33270f; color: var(--amber); }
+  .b-fail  { background: #361717; color: var(--red); }
+  .b-res   { background: #14273a; color: var(--blue); }
+  .b-none  { background: #262b36; color: var(--dim); }
+  td .mini { color: var(--dim); font-size: 11.5px; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .act { background: none; border: none; padding: 2px 6px; font-size: 12px;
+         color: var(--dim); cursor: pointer; }
+  .act:hover { color: var(--accent); }
+  #log { font-family: var(--mono); font-size: 12px; background: #0c0e12;
+         border: 1px solid var(--border); border-radius: 7px; padding: 10px;
+         height: 520px; overflow: auto; white-space: pre-wrap; color: #b9c2d0; }
+  .note { color: var(--dim); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CSVinyl</h1>
+  <span class="sub">playlist &rarr; MP3 art-track downloader &middot; local &middot; sequential &amp; bot-safe</span>
+  <span id="statusPill">Idle</span>
+</header>
+<main>
+
+  <div class="panel">
+    <div class="rowflex">
+      <input type="text" id="csvPath" placeholder='Path to your Exportify CSV, e.g. C:\Music\my playlist.csv'>
+      <button id="browseBtn">Browse&hellip;</button>
+      <button id="loadBtn">Load</button>
+    </div>
+    <div class="rowflex" style="margin-top:10px">
+      <label class="opt"><input type="checkbox" id="optDry"> Dry run (match only, download nothing)</label>
+      <label class="opt"><input type="checkbox" id="optRetryFailed"> Retry failed only</label>
+      <label class="opt"><input type="checkbox" id="optRetryLow"> Retry failed + low-confidence</label>
+      <label class="opt"><input type="checkbox" id="optRetag"> Retag only</label>
+      <label class="opt"><input type="checkbox" id="optUpdate" checked> Update yt-dlp first</label>
+      <span style="flex:1"></span>
+      <button id="startBtn" class="primary" disabled>Start</button>
+      <button id="stopBtn" class="danger" disabled>Stop after current</button>
+    </div>
+    <div class="note">Downloads are strictly sequential with randomized cooldowns (that&rsquo;s what keeps
+      your IP safe) &mdash; a big playlist takes hours by design. Stop anytime; progress is saved per track.</div>
+  </div>
+
+  <div class="panel">
+    <div class="chips">
+      <span class="chip"><b id="cTotal">0</b>tracks</span>
+      <span class="chip green"><b id="cDone">0</b>done</span>
+      <span class="chip blue"><b id="cRes">0</b>matched (dry)</span>
+      <span class="chip amber"><b id="cLow">0</b>low-confidence</span>
+      <span class="chip red"><b id="cFail">0</b>failed</span>
+      <span class="chip"><b id="cPend">0</b>pending</span>
+      <span style="flex:1"></span>
+      <span class="chip" id="modeChip" style="display:none"></span>
+    </div>
+    <div id="bar"><div id="barFill"></div></div>
+  </div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Tracks</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th>#</th><th>Title</th><th>Artist</th><th>Status</th>
+            <th>Method</th><th>Len</th><th>Video</th><th></th>
+          </tr></thead>
+          <tbody id="rows"><tr><td colspan="8" style="color:var(--dim)">Load a CSV to see its tracks.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Live log</h2>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Add a single song (no CSV needed)</h2>
+    <div class="rowflex">
+      <input type="text" id="sSong" placeholder="Song title" style="flex:1 1 200px">
+      <input type="text" id="sArtist" placeholder="Artist" style="flex:1 1 160px">
+      <button id="sBtn">Look up &amp; download</button>
+    </div>
+    <div class="note">Metadata (album, genre, year + the duration used to verify the match) comes from a free
+      iTunes lookup; you&rsquo;ll confirm what it found before anything downloads. The song joins the loaded
+      library&rsquo;s folder and manifest.</div>
+  </div>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let running = false, lastLogLen = -1;
+
+async function api(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"},
+                               body: JSON.stringify(body || {})});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "request failed");
+  return j;
+}
+
+function esc(s) {
+  return (s ?? "").toString().replace(/[&<>"]/g,
+    c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+function badge(row) {
+  if (row.status === "done" && row.confidence === "low") return '<span class="badge b-low">done &middot; low</span>';
+  if (row.status === "done")     return '<span class="badge b-done">done</span>';
+  if (row.status === "failed")   return '<span class="badge b-fail">failed</span>';
+  if (row.status === "resolved") return `<span class="badge b-res">matched${row.confidence === "low" ? " &middot; low" : ""}</span>`;
+  return '<span class="badge b-none">pending</span>';
+}
+
+function fmtLen(row) {
+  const want = row.duration_s ? Math.round(row.duration_s) + "s" : "?";
+  if (row.actual_s) return `${Math.round(row.actual_s)}s <span class="mini">/ ${want}</span>`;
+  return `<span class="mini">${want}</span>`;
+}
+
+function render(st) {
+  running = st.running;
+  const pill = $("statusPill");
+  pill.textContent = st.stopping ? "Stopping…" : st.running ? `Running (${st.mode})` : "Idle";
+  pill.className = st.stopping ? "stopping" : st.running ? "running" : "";
+
+  $("csvPath").value = $("csvPath") === document.activeElement ? $("csvPath").value : (st.csv || $("csvPath").value);
+  $("startBtn").disabled = st.running || !st.total;
+  $("stopBtn").disabled = !st.running || st.stopping;
+  $("loadBtn").disabled = st.running;
+  $("browseBtn").disabled = st.running;
+  $("sBtn").disabled = st.running || !st.total;
+
+  let done = 0, low = 0, fail = 0, res = 0;
+  for (const r of st.rows) {
+    if (r.status === "done") { done++; if (r.confidence === "low") low++; }
+    else if (r.status === "failed") fail++;
+    else if (r.status === "resolved") { res++; if (r.confidence === "low") low++; }
+  }
+  $("cTotal").textContent = st.total; $("cDone").textContent = done;
+  $("cRes").textContent = res; $("cLow").textContent = low;
+  $("cFail").textContent = fail;
+  $("cPend").textContent = Math.max(0, st.total - done - fail - res);
+  $("barFill").style.width = st.total ? (100 * (done + fail + res) / st.total) + "%" : "0";
+  const mc = $("modeChip");
+  if (st.csv_name) { mc.style.display = ""; mc.textContent = st.csv_name; } else mc.style.display = "none";
+
+  const tb = $("rows");
+  if (st.rows.length) {
+    tb.innerHTML = st.rows.map(r => `
+      <tr class="${st.running && r.index === st.current ? "current" : ""}">
+        <td class="num">${r.index}</td>
+        <td title="${esc(r.note)}">${esc(r.title)}${r.note ? ' <span class="mini" title="' + esc(r.note) + '">&#9888;</span>' : ""}</td>
+        <td class="mini">${esc(r.artist)}</td>
+        <td>${badge(r)}</td>
+        <td class="mini">${esc(r.method || "")}</td>
+        <td>${fmtLen(r)}</td>
+        <td>${r.video_id ? `<a href="https://www.youtube.com/watch?v=${esc(r.video_id)}" target="_blank">open</a>` : ""}</td>
+        <td>
+          <button class="act" onclick="doRedo('${esc(r.key).replace(/'/g, "\\'")}')" title="Reset this track and reprocess it on the next run">redo</button>
+          <button class="act" onclick="doOverride('${esc(r.key).replace(/'/g, "\\'")}')" title="Pin this track to a YouTube link you choose">override</button>
+        </td>
+      </tr>`).join("");
+  }
+
+  if (st.log.length !== lastLogLen) {
+    lastLogLen = st.log.length;
+    const el = $("log");
+    const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.textContent = st.log.join("\n");
+    if (stick) el.scrollTop = el.scrollHeight;
+  }
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state");
+    render(await r.json());
+  } catch (e) { /* server restarting; keep trying */ }
+  setTimeout(poll, running ? 1000 : 2500);
+}
+
+$("browseBtn").onclick = async () => {
+  try {
+    const j = await api("/api/browse");
+    if (j.path) $("csvPath").value = j.path;
+  } catch (e) { alert(e.message); }
+};
+$("loadBtn").onclick = async () => {
+  try {
+    const j = await api("/api/load", {csv_path: $("csvPath").value});
+    lastLogLen = -1;
+  } catch (e) { alert(e.message); }
+};
+$("startBtn").onclick = async () => {
+  try {
+    await api("/api/start", {
+      dry_run: $("optDry").checked,
+      retry_failed: $("optRetryFailed").checked,
+      retry_low: $("optRetryLow").checked,
+      retag_only: $("optRetag").checked,
+      update_ytdlp: $("optUpdate").checked,
+    });
+  } catch (e) { alert(e.message); }
+};
+$("stopBtn").onclick = () => api("/api/stop").catch(e => alert(e.message));
+
+async function doRedo(key) {
+  if (!confirm("Reset this track (deletes its file + record) so the next run reprocesses it?")) return;
+  try { await api("/api/redo", {key}); } catch (e) { alert(e.message); }
+}
+async function doOverride(key) {
+  const url = prompt("Paste the YouTube link (or 11-character video ID) to use for this track:");
+  if (!url) return;
+  try { await api("/api/override", {key, url}); } catch (e) { alert(e.message); }
+}
+
+$("sBtn").onclick = async () => {
+  const song = $("sSong").value.trim(), artist = $("sArtist").value.trim();
+  if (!song || !artist) { alert("Enter both a song title and an artist."); return; }
+  try {
+    const j = await api("/api/single_lookup", {song, artist});
+    let info = null;
+    if (j.found) {
+      const i = j.info;
+      const len = i.duration_s ? `${Math.floor(i.duration_s / 60)}:${String(Math.round(i.duration_s % 60)).padStart(2, "0")}` : "?";
+      if (!confirm(`Found on iTunes:\n\n${i.title} — ${i.artist}\nAlbum: ${i.album || "?"}\nGenre: ${i.genre || "?"}\nReleased: ${i.date || "?"}\nLength: ${len}\n\nDownload this?`)) return;
+      info = i;
+    } else {
+      if (!confirm("Not found on iTunes — download using just your title/artist?\n(The match can't be duration-verified; check the result.)")) return;
+    }
+    await api("/api/single_start", {song, artist, info});
+  } catch (e) { alert(e.message); }
+};
+
+poll();
+</script>
+</body>
+</html>
